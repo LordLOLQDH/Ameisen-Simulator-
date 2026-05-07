@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ameisen Simulation</title>
+
+<style>
+body{
+  margin:0;
+  overflow:hidden;
+  background:black;
+}
+
+canvas{
+  display:block;
+  touch-action:none;
+}
+</style>
+</head>
+
+<body>
+
+<canvas id="c"></canvas>
+
+<script>
+
+const canvas = document.getElementById("c");
+const ctx = canvas.getContext("2d");
+
+function resize(){
+  canvas.width = innerWidth;
+  canvas.height = innerHeight;
+}
+resize();
+addEventListener("resize", resize);
+
+// SETTINGS
+const ANT_COUNT = 120;
+const ants = [];
+
+// PHEROMONE GRID
+const w = 120;
+const h = 200;
+
+const pheromone = Array.from({length:h},()=>Array(w).fill(0));
+
+// FOOD
+const food = [];
+
+// Nest
+const nest = { x:w/2, y:h/2 };
+
+// INIT ANTS
+for(let i=0;i<ANT_COUNT;i++){
+  ants.push({
+    x:nest.x,
+    y:nest.y,
+    vx:(Math.random()-0.5)*2,
+    vy:(Math.random()-0.5)*2,
+    carrying:false
+  });
+}
+
+// FOOD SPAWN
+for(let i=0;i<60;i++){
+  food.push({
+    x:Math.random()*w|0,
+    y:Math.random()*h|0
+  });
+}
+
+// UPDATE
+function update(){
+
+  // pheromone decay
+  for(let y=0;y<h;y++){
+    for(let x=0;x<w;x++){
+      pheromone[y][x]*=0.98;
+    }
+  }
+
+  for(let ant of ants){
+
+    let gx = ant.x|0;
+    let gy = ant.y|0;
+
+    // find food
+    if(!ant.carrying){
+
+      let closest = null;
+      let best = 999;
+
+      for(let f of food){
+        let d = dist(ant.x,ant.y,f.x,f.y);
+        if(d<best){
+          best=d;
+          closest=f;
+        }
+      }
+
+      if(closest && best<3){
+        ant.carrying=true;
+
+        // remove food
+        food.splice(food.indexOf(closest),1);
+      }
+
+      moveAnt(ant);
+    }
+
+    // return to nest
+    else{
+
+      let dx = nest.x - ant.x;
+      let dy = nest.y - ant.y;
+
+      ant.vx += dx*0.01;
+      ant.vy += dy*0.01;
+
+      if(dist(ant.x,ant.y,nest.x,nest.y)<3){
+        ant.carrying=false;
+      }
+
+      // drop pheromone
+      if(pheromone[gy] && pheromone[gy][gx]!==undefined){
+        pheromone[gy][gx]+=1;
+      }
+
+      moveAnt(ant);
+    }
+  }
+}
+
+function moveAnt(a){
+
+  // random + pheromone influence
+  let gx = a.x|0;
+  let gy = a.y|0;
+
+  let px = pheromone[gy]?.[gx]||0;
+
+  a.vx += (Math.random()-0.5)*0.5 + px*0.001;
+  a.vy += (Math.random()-0.5)*0.5 + px*0.001;
+
+  a.x += a.vx;
+  a.y += a.vy;
+
+  // bounds
+  if(a.x<0) a.x=w;
+  if(a.y<0) a.y=h;
+  if(a.x>w) a.x=0;
+  if(a.y>h) a.y=0;
+
+  a.vx*=0.9;
+  a.vy*=0.9;
+}
+
+function dist(x1,y1,x2,y2){
+  return Math.hypot(x1-x2,y1-y2);
+}
+
+// DRAW
+function draw(){
+
+  ctx.fillStyle="black";
+  ctx.fillRect(0,0,canvas.width,canvas.height);
+
+  let cw = canvas.width/w;
+  let ch = canvas.height/h;
+
+  // pheromone
+  for(let y=0;y<h;y++){
+    for(let x=0;x<w;x++){
+
+      let p = pheromone[y][x];
+      if(p>1){
+        ctx.fillStyle=`rgba(255,255,0,${Math.min(p/50,0.5)})`;
+        ctx.fillRect(x*cw,y*ch,cw,ch);
+      }
+    }
+  }
+
+  // food
+  for(let f of food){
+    ctx.fillStyle="lime";
+    ctx.fillRect(f.x*cw,f.y*ch,4,4);
+  }
+
+  // nest
+  ctx.fillStyle="white";
+  ctx.fillRect(nest.x*cw,nest.y*ch,6,6);
+
+  // ants
+  for(let a of ants){
+
+    ctx.fillStyle = a.carrying ? "orange" : "red";
+    ctx.fillRect(a.x*cw,a.y*ch,3,3);
+  }
+}
+
+// LOOP
+function loop(){
+  update();
+  draw();
+  requestAnimationFrame(loop);
+}
+loop();
+
+</script>
+
+</body>
+</html>
